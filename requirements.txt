@@ -5,3 +5,4 @@ ultralytics
 torchreid
 gdown
 tensorboard
+scipy
