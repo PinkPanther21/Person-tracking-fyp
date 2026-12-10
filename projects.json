@@ -1,25 +1,19 @@
 [
   {
-    "name": "walking",
-    "camera_count": 3,
+    "name": "demoRoom",
+    "camera_count": 2,
     "assignments": [
       {
         "camera_id": 1,
         "filename": "camera_000001.mp4",
-        "source_folder": "walking",
-        "source_filename": "col2.mp4"
+        "source_folder": "demoRoom",
+        "source_filename": "1.mp4"
       },
       {
         "camera_id": 2,
-        "filename": "camera_000002.mp4",
-        "source_folder": "walking",
-        "source_filename": "col3.mp4"
-      },
-      {
-        "camera_id": 3,
-        "filename": "camera_000003.mp4",
-        "source_folder": "walking",
-        "source_filename": "col-1.mp4"
+        "filename": "camera_000002.avi",
+        "source_folder": "demoRoom",
+        "source_filename": "4.avi"
       }
     ]
   }

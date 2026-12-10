@@ -1,24 +1,27 @@
 # live_main.py
 import threading
 import time
-from urllib.request import urlopen
 
 import cv2
 import numpy as np
-import torch
+
 from config import ReIDConfig
 from detector import PersonDetector
 from live_tracker import GlobalIdentities, LiveTracker
 from visualizer import Visualizer
+import video_source
 
-# ---- EDIT THESE: use the /shot.jpg link instead of /video for each phone ----
+# ---- EDIT THESE: one line per camera. Mix and match, any number of cameras ----
+#   phone (IP Webcam):  "http://PHONE-IP:8080/shot.jpg"
+#   laptop webcam:      0
+#   recorded video:     "videos/cam1.mp4"   (plays in REAL TIME like a live camera, once, no loop)
 CAMERA_URLS = {
-    1: "http://10.0.66.169:8080/shot.jpg",
-    2: 0,
+     1: r"D:\fyp_PersonTracking\Person-tracking-fyp\videos\1.mp4",
+    2: r"D:\fyp_PersonTracking\Person-tracking-fyp\videos\4 trim it to 25 s.avi",
 }
-# -------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
 
-PROCESS_WIDTH = 1020     # size used only for AI detection (speed)
+PROCESS_WIDTH = 640      # size used only for AI detection (speed)
 DISPLAY_HEIGHT = 680    # size used only for what you see on screen (quality)
 
 stop_event = threading.Event()
@@ -26,46 +29,28 @@ latest_frames = {}
 frames_lock = threading.Lock()
 
 
-# def fetch_snapshot(url):
-#     with urlopen(url, timeout=2) as response:
-#         data = response.read()
-#     arr = np.frombuffer(data, dtype=np.uint8)
-#     frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-#     return frame
-captures = {}
-
-def fetch_snapshot(source):
-    if isinstance(source, str) and source.startswith("http"):
-        with urlopen(source, timeout=2) as response:
-            data = response.read()
-        return cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
-    # laptop webcam (0) or a video file path
-    cap = captures.get(source)
-    if cap is None:
-        cap = cv2.VideoCapture(source)        
-        captures[source] = cap
-    ok, frame = cap.read()
-    if not ok:
-        if isinstance(source, str):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # loop the video
-        return None
-    return frame
+ready = None   # created in main(): makes all cameras start together
 
 
 def run_camera(camera_id, url, config, identities):
     detector = PersonDetector(config)
     tracker = LiveTracker(config, identities, camera_id)
+    ready.wait()          # wait until every camera has loaded its models, then start together
+    announced_end = False
 
     frame_id = 0
     known_before = set()
     while not stop_event.is_set():
         try:
-            frame = fetch_snapshot(url)
+            frame = video_source.read_frame(url)
         except Exception:
             time.sleep(0.3)
             continue
 
         if frame is None:
+            if video_source.finished(url) and not announced_end:
+                print(f"Camera {camera_id}: video finished")
+                announced_end = True
             continue
 
         h, w = frame.shape[:2]
@@ -107,14 +92,21 @@ def display_loop():
             stop_event.set()
             break
 
+        # all cameras are recorded videos and every one has ended -> finish by itself
+        if all(video_source.is_video_file(u) and video_source.finished(u) for u in CAMERA_URLS.values()):
+            time.sleep(1.5)
+            stop_event.set()
+            break
+
     cv2.destroyAllWindows()
 
 
 def main():
     # ALL thresholds live in config.py now. Only the model names are chosen here.
-    torch.set_num_threads(4)
     config = ReIDConfig(yolo_model='yolo26n.pt', device='cpu')
     identities = GlobalIdentities(config)
+    global ready
+    ready = threading.Barrier(len(CAMERA_URLS), action=video_source.start_clock)
 
     threads = []
     for camera_id, url in CAMERA_URLS.items():
@@ -123,7 +115,10 @@ def main():
         threads.append(t)
 
     time.sleep(1)
-    display_loop()
+    try:
+        display_loop()
+    except KeyboardInterrupt:
+        stop_event.set()
 
     for t in threads:
         t.join(timeout=2)

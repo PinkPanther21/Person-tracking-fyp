@@ -5,6 +5,7 @@ class ReIDConfig:
     # ---- models ----
     yolo_model: str = 'yolo26s.pt'
     reid_model: str = 'osnet_ain_x1_0'
+    reid_weights: str = 'models/osnet_ain_x1_0_reid.pth'   # re-ID trained weights (see steps). Missing file = generic ImageNet weights (worse)
     device: str = 'cpu'
 
     # ---- detection ----
@@ -15,6 +16,10 @@ class ReIDConfig:
     dark_mean_brightness: float = 100  # frame darker than this (0-255) gets brightened before detection
 
     # ---- tracking ----
+    static_min_conf: float = 0.75      # something that NEVER moves must be this sure to be a person (clothes on a line, posters)
+    reid_gray: bool = False            # True = compare people in grey (helps if one camera has washed-out colours)
+    min_link_similarity: float = 0.35  # a box that looks THIS different is never joined to an existing track
+    swap_margin: float = 0.12          # label is corrected when another ID fits a clear view this much better
     confirm_hits: int = 5              # frames a new person must be seen before getting an ID
     lost_keep_frames: int = 150        # remember a person who disappeared (occlusion) for this many frames
     relink_similarity: float = 0.60    # a reappearing person is re-linked to a lost track at this look-alike score

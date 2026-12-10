@@ -24,7 +24,12 @@ class PersonDetector:
     def __init__(self, config: ReIDConfig):
         self.config = config
         self.yolo = YOLO(config.yolo_model)
-        self.extractor = FeatureExtractor(model_name=config.reid_model, device=config.device)
+        import os
+        weights = config.reid_weights if config.reid_weights and os.path.isfile(config.reid_weights) else ''
+        if not weights:
+            print("\n*** WARNING: re-ID weights file not found (" + str(config.reid_weights) + ").\n"
+                  "*** Using generic ImageNet weights: matching people across cameras will be much weaker.\n")
+        self.extractor = FeatureExtractor(model_name=config.reid_model, model_path=weights, device=config.device)
 
     def extract_features(self, frame, bbox):
         try:
@@ -36,6 +41,9 @@ class PersonDetector:
             crop = frame[y1:y2, x1:x2]
             if crop.size == 0:
                 return None
+            if self.config.reid_gray:
+                crop = cv2.cvtColor(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+            crop = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)   # OpenCV gives BGR; torchreid expects RGB
             f = self.extractor(crop).cpu().numpy().flatten()
             return f / np.linalg.norm(f)
         except Exception as e:
